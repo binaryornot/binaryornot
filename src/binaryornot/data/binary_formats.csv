@@ -58,3 +58,5 @@ pcap,data,covered,a1b2c3d4,tests/files/test.pcap,,libpcap savefile format (tcpdu
 snappy,archive,covered,ff060000734e61507059,,,Snappy framing format spec
 jks,security,covered,feedfeed,tests/files/test.jks,,Java KeyStore format
 cpio,archive,covered,303730373031,tests/files/test.cpio,,POSIX.1 cpio format (SVR4/newc)
+mo_le,compiled,covered,de120495,,,GNU gettext MO format (little-endian)
+mo_be,compiled,covered,950412de,,,GNU gettext MO format (big-endian)

@@ -9,6 +9,7 @@ Tests for `binaryornot` module.
 
 import logging
 import os
+import struct
 import unittest
 from contextlib import contextmanager
 from pathlib import Path
@@ -332,6 +333,77 @@ class TestExtensionCheck(unittest.TestCase):
                 self.assertTrue(is_binary(upper_path))
             finally:
                 os.rename(upper_path, f)
+
+
+def _build_mo_bytes(messages: dict[bytes, bytes], *, big_endian: bool = False) -> bytes:
+    """Build a minimal valid GNU gettext .mo binary catalog."""
+    endian = ">" if big_endian else "<"
+    keys = sorted(messages)
+    ids = b""
+    strs = b""
+    offsets = []
+    for key in keys:
+        val = messages[key]
+        offsets.append((len(ids), len(key), len(strs), len(val)))
+        ids += key + b"\x00"
+        strs += val + b"\x00"
+    n = len(keys)
+    keystart = 7 * 4 + 16 * n
+    valstart = keystart + len(ids)
+    koffsets = []
+    voffsets = []
+    for id_off, id_len, val_off, val_len in offsets:
+        koffsets.extend((id_len, keystart + id_off))
+        voffsets.extend((val_len, valstart + val_off))
+    header = struct.pack(endian + "7I", 0x950412DE, 0, n, 28, 28 + 8 * n, 0, 0)
+    k_table = struct.pack(endian + f"{2 * n}I", *koffsets)
+    v_table = struct.pack(endian + f"{2 * n}I", *voffsets)
+    return header + k_table + v_table + ids + strs
+
+
+class TestGettextMoFiles(unittest.TestCase):
+    """Regression tests for GNU gettext .mo binary files (issue #655)."""
+
+    def _sample_messages(self) -> dict[bytes, bytes]:
+        msgs: dict[bytes, bytes] = {b"": b"Project-Id-Version: Django\nContent-Type: text/plain; charset=UTF-8\n"}
+        for i in range(40):
+            msgs[f"msg{i}".encode()] = f"tr{i}".encode()
+        return msgs
+
+    def test_mo_detected_with_extension_and_content(self):
+        from binaryornot.helpers import is_binary_string
+
+        msgs = self._sample_messages()
+        for big_endian in (False, True):
+            data = _build_mo_bytes(msgs, big_endian=big_endian)
+            self.assertTrue(is_binary_string(data[:512]))
+            with bytes_in_file(data) as f:
+                mo_path = f + ".mo"
+                os.rename(f, mo_path)
+                try:
+                    self.assertTrue(is_binary(mo_path))
+                    self.assertTrue(is_binary(mo_path, check_extensions=False))
+                finally:
+                    os.rename(mo_path, f)
+
+    def test_mo_detected_by_extension(self):
+        with bytes_in_file(b"Not real gettext bytes.") as f:
+            mo_path = f + ".mo"
+            os.rename(f, mo_path)
+            try:
+                self.assertTrue(is_binary(mo_path))
+            finally:
+                os.rename(mo_path, f)
+
+    def test_po_translation_source_remains_text(self):
+        po_data = b'msgid ""\nmsgstr "Content-Type: text/plain; charset=UTF-8\\n"\n\nmsgid "Hello"\nmsgstr "Hola"\n'
+        with bytes_in_file(po_data) as f:
+            po_path = f + ".po"
+            os.rename(f, po_path)
+            try:
+                self.assertFalse(is_binary(po_path))
+            finally:
+                os.rename(po_path, f)
 
 
 class TestDetectionProperties(unittest.TestCase):
