@@ -228,6 +228,18 @@ class TestErrorHandling(unittest.TestCase):
 class TestMagicBytesGuard(unittest.TestCase):
     """Test that known binary file signatures bypass the decision tree."""
 
+    def test_text_starting_with_pack_is_not_a_git_pack(self):
+        with bytes_in_file(b"PACKAGE_NAME := {{ cookiecutter.project_slug }}\n") as filename:
+            self.assertFalse(is_binary(filename, check_extensions=False))
+
+    def test_git_pack_versions_match_signature(self):
+        from binaryornot.helpers import _has_known_binary_signature
+
+        for version in (2, 3):
+            with self.subTest(version=version):
+                header = b"PACK" + version.to_bytes(4, "big") + b"\x00" * 4
+                self.assertTrue(_has_known_binary_signature(header))
+
     def test_png_signature_with_adversarial_content(self):
         from binaryornot.helpers import is_binary_string
 
