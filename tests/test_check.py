@@ -9,6 +9,7 @@ Tests for `binaryornot` module.
 
 import logging
 import os
+import plistlib
 import unittest
 from contextlib import contextmanager
 from pathlib import Path
@@ -180,6 +181,22 @@ class TestCodeFiles(unittest.TestCase):
 
     def test_text_lua(self):
         self.assertFalse(is_binary("tests/isBinaryFile/no.lua"))
+
+    def test_xml_plist_escape_key(self):
+        # macOS permits a literal Escape here, while plistlib's XML writer does not.
+        data = plistlib.dumps({"x": "cancelOperation:"}).replace(b"<key>x</key>", b"<key>\x1b</key>")
+        with bytes_in_file(data) as filename:
+            self.assertFalse(is_binary(filename, check_extensions=False))
+
+    def test_xml_plist_printable_key(self):
+        data = plistlib.dumps({"x": "cancelOperation:"})
+        with bytes_in_file(data) as filename:
+            self.assertFalse(is_binary(filename, check_extensions=False))
+
+    def test_binary_plist_escape_key(self):
+        data = plistlib.dumps({"\x1b": "cancelOperation:"}, fmt=plistlib.FMT_BINARY)
+        with bytes_in_file(data) as filename:
+            self.assertTrue(is_binary(filename, check_extensions=False))
 
 
 class TestProgrammingArtifacts(unittest.TestCase):
