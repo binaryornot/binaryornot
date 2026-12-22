@@ -9,6 +9,7 @@ import csv
 import logging
 import math
 import os
+import re
 from importlib.resources import files
 from pathlib import Path
 
@@ -93,6 +94,12 @@ def get_starting_chunk(filename: str | bytes | Path, length: int = CHUNK_SIZE) -
 
 # Bytes considered non-text control characters (excluding \t \n \r)
 _CONTROL_BYTES = frozenset(range(0, 32)) - {9, 10, 13}
+
+_XML_PLIST_PREFIX = re.compile(
+    rb"(?:\xef\xbb\xbf)?(?:<\?xml\s[^>]*\?>)?\s*"
+    rb"(?:<!DOCTYPE\s+plist\s[^>]*>\s*)?<plist(?:\s|>)"
+)
+_PLIST_ESCAPE_KEY = re.compile(rb"(<key>[$^~@#]*)\x1b(</key>)")
 
 
 def _compute_features(chunk: bytes) -> list[float]:
@@ -259,6 +266,14 @@ def is_binary_string(bytes_to_check: bytes) -> bool:
 
     features = _compute_features(bytes_to_check)
     result = _is_binary_by_features(features)
+    if result and b"\x1b" in bytes_to_check and _XML_PLIST_PREFIX.match(bytes_to_check):
+        # Apple XML keybindings can contain a literal Escape as a key.
+        # Retry with those bytes treated as printable. Other byte evidence still counts.
+        normalized = _PLIST_ESCAPE_KEY.sub(rb"\g<1>x\g<2>", bytes_to_check)
+        if normalized != bytes_to_check:
+            features = _compute_features(normalized)
+            result = _is_binary_by_features(features)
+
     logger.debug(
         "is_binary_string: %r (features=%r)",
         result,
