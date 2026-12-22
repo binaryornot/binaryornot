@@ -47,7 +47,7 @@ heif,image,covered,0000001c6674797068656963,tests/files/logo.heic,,ISO 23008-12 
 parquet,data,covered,50415231,tests/files/test.parquet,,Apache Parquet format spec
 dex,executable,covered,6465780a,tests/files/test.dex,,Dalvik executable format
 llvm_bc,compiled,covered,4243c0de,tests/files/test.bc,,LLVM bitcode wrapper format
-git_pack,data,covered,5041434b,tests/files/test.pack,,Git pack format spec
+git_pack,data,covered,5041434b000000,tests/files/test.pack,,Git pack format spec (signature and high bytes of the version)
 bplist,metadata,covered,62706c697374,tests/files/test.bplist,,Apple binary plist format
 ar,archive,covered,213c617263683e0a,tests/files/test.a,,Unix ar archive (IEEE Std 1003.1)
 lz4,archive,covered,04224d18,tests/files/test.lz4,,LZ4 frame format spec
